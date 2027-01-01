@@ -6,3 +6,12 @@ __pycache__/
 
 # macOS system files
 .DS_Store
+
+# Datasets, caches and weights never go to GitHub
+/datasets/
+/raw/
+/processed/
+/cache/
+*.parquet
+*.pt
+*.safetensors
