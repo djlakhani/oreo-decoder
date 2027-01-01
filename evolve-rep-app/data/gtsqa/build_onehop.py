@@ -38,7 +38,7 @@ RULES = [
     "questions with n_hops == 1",
     "edges of the official question graph whose head or tail is a seed entity, original direction kept",
     "entities and relations identified by Wikidata id; exact duplicate triples removed",
-    "labels: Unicode NFC, runs of whitespace become one space; the id is used where a label is missing",
+    "labels: Unicode NFC, runs of whitespace become one space; the id is used only where no graph names it",
     "ground truth: all_answers_wikikg2 and full_answer_subgraph_wikikg2, repeats removed",
     "problems flagged, not dropped; missing gold edges not added back",
     f"validation: {VAL_SIZE} training questions sharing no answer with the rest (seed {VAL_SEED}); "
@@ -149,6 +149,16 @@ def pick_validation(answers_of: dict[int, list[str]], size: int = VAL_SIZE, seed
 
 # ---------------------------------------------------------------- files
 
+def merge_labels(parts: list[dict[str, str]]) -> dict[str, str]:
+    """First real label of every id; an id stands in for its label only if no part names it."""
+    labels: dict[str, str] = {}
+    for names in parts:
+        for key, label in names.items():
+            if labels.get(key, key) == key:
+                labels[key] = label
+    return labels
+
+
 def process_file(path: Path) -> tuple[list[dict], list[np.ndarray], list[str], dict[str, str]]:
     """Clean one original file. Edges hold positions in the returned id list."""
     questions, edges, code, labels = [], [], {}, {}
@@ -164,7 +174,8 @@ def process_file(path: Path) -> tuple[list[dict], list[np.ndarray], list[str], d
             questions.append(question)
             encode(names)
             for key, label in names.items():
-                labels.setdefault(key, label)
+                if labels.get(key, key) == key:
+                    labels[key] = label
     return questions, edges, list(code), labels
 
 
@@ -202,10 +213,7 @@ def build(raw: Path, out: Path, workers: int):
             print(f"{path.name}: {len(result[0]):,} one-hop questions", flush=True)
 
     # One numbering for all files, ordered by Wikidata id so that it does not depend on file order.
-    labels: dict[str, str] = {}
-    for _, _, _, names in results:
-        for key, label in names.items():
-            labels.setdefault(key, label)
+    labels = merge_labels([names for _, _, _, names in results])
     vocab, code = {}, {}
     for kind, letter in (("entities", "Q"), ("relations", "P")):
         vocab[kind] = sorted((k for k in labels if k[0] == letter), key=lambda k: int(k[1:]))
@@ -223,6 +231,8 @@ def build(raw: Path, out: Path, workers: int):
         for question, edge in zip(rows, edges):
             official = "test" if path.name.startswith("test") else "train"
             question["split"] = "val" if question["id"] in validation else official
+            question["seed_labels"] = [labels[k] for k in question["seed_ids"]]
+            question["answer_labels"] = [labels[k] for k in question["answer_ids"]]
             questions.append(question)
             edge = recode[edge]
             parts[question["split"]].append((question["id"], edge[np.lexsort(edge.T[::-1])]))

@@ -1,7 +1,7 @@
 """Run with: .venv/bin/python evolve-rep-app/data/gtsqa/test_build_onehop.py"""
 import pyarrow as pa
 
-from build_onehop import clean_question, parse_seed, pick_validation
+from build_onehop import clean_question, merge_labels, parse_seed, pick_validation
 
 A, B, C, D = (f"{n} (Q{i})" for i, n in enumerate("ABCD", 1))
 R, S = "r (P1)", "s (P2)"
@@ -50,6 +50,10 @@ def test_labels_and_seeds():
     assert labels["Q2"] == "St. Louis City"
     assert parse_seed("Louis Castex (Q3261445), French") == ("Q3261445", "Louis Castex", True)
     assert parse_seed("Mercury (planet) (Q308)") == ("Q308", "Mercury (planet)", False)
+
+
+def test_real_label_beats_id():
+    assert merge_labels([{"Q1": "Q1", "Q2": "B"}, {"Q1": "A", "Q2": "other"}, {"Q3": "Q3"}]) == {"Q1": "A", "Q2": "B", "Q3": "Q3"}
 
 
 def test_validation_shares_no_answers():
