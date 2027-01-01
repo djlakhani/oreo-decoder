@@ -1,2 +1,8 @@
 .venv/
 baseline/scripts/aws/aws_env.sh
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# macOS system files
+.DS_Store

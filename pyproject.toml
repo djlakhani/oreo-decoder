@@ -6,3 +6,11 @@ dependencies = [
     "torch>=2.14.0",
     "transformers>=5.17.0",
 ]
+
+[dependency-groups]
+dev = [
+    "matplotlib>=3.10.9",
+    "networkx>=3.4.2",
+    "pyarrow>=25.0.1",
+    "scipy>=1.15.3",
+]
