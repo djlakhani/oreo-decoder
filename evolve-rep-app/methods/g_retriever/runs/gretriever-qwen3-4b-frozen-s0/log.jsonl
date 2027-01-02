@@ -104,3 +104,4 @@
 {"epoch": 2, "step": 900, "of": 2097, "loss": 1.2491, "grad_norm": 8.973, "lr": 9.695497066669798e-06, "seconds": 4827, "gpu_gb": 31.8}
 {"epoch": 2, "step": 950, "of": 2097, "loss": 1.1702, "grad_norm": 4.499, "lr": 9.685469021949357e-06, "seconds": 4874, "gpu_gb": 31.8}
 {"epoch": 2, "step": 1000, "of": 2097, "loss": 1.35, "grad_norm": 7.483, "lr": 9.675289586241303e-06, "seconds": 4921, "gpu_gb": 31.8}
+{"epoch": 2, "step": 1050, "of": 2097, "loss": 1.1567, "grad_norm": 5.33, "lr": 9.664959464691678e-06, "seconds": 4968, "gpu_gb": 31.8}

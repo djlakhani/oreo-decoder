@@ -10,13 +10,15 @@ the **G-Retriever** baseline (arXiv 2402.07630) with Qwen3-4B; Llama-3.2-3B-Inst
 
 - Run: `gretriever-qwen3-4b-frozen-s0`. Validation loss 1.3221 after epoch 1, 1.2249 after epoch 2 (best so far).
 - Resume point: `checkpoints/gretriever-qwen3-4b-frozen-s0/last.pt`, on R2 and the volume: weights, optimizer, epoch
-  counter and best loss at the end of epoch 2. About half of epoch 3 was done when it stopped; checkpoints are written
+  counter and best loss at the end of epoch 2. Epoch 3 had reached step 1,050 of 2,097 when it was stopped (02:58 UTC); checkpoints are written
   only at the end of an epoch, so epoch 3 starts again from its first step.
 - How to resume: section 7, step 1. Expect about 33 min per epoch on an A40, so at most about 4.5 h for epochs 3-10.
 - Early stopping (patience 2) can end it sooner, at the earliest after epoch 4.
-- `best.pt` already loads for generation but is **not the final model**: do not evaluate it as the result.
+- `best.pt` (epoch 2) is **not the final model**: do not evaluate it as the result.
 
-Working: data, embeddings, retrieval, training, resume (tested with tiny models, see section 3). Nothing known broken.
+Working: data, embeddings, retrieval, training, resume (tested with tiny models, and with the real
+`last.pt` downloaded from R2: it continued at the right epoch and learning rate, with a loss of 1.1162 over the first
+50 steps against 1.1158 in the original run). Nothing known broken.
 
 User's decisions:
 - Frozen LLM first. LoRA only if the frozen training takes under 2 hours (wall clock with validation, without
@@ -68,10 +70,10 @@ pull checkpoints                     # finished runs
 
 ## 4. R2 contents
 
-`r2info`, 2027-01-02 02:57 UTC:
+`r2info`, 2027-01-02 03:02 UTC:
 
 ```
-checkpoints/gretriever-qwen3-4b-frozen-s0/        4 files       0.45 GB
+checkpoints/gretriever-qwen3-4b-frozen-s0/        5 files       0.45 GB
 processed/v1/                                  98 files       0.87 GB
 processed/v2/                                  11 files       3.76 GB
 raw/gtsqa/                                     27 files      14.94 GB
@@ -82,7 +84,7 @@ raw/gtsqa/                                     27 files      14.94 GB
 - `processed/v2/gtsqa-1hop-gretriever-pcst`: complete. Embeddings and retrieved subgraphs (`embed.py`, `retrieve.py`,
   `report.py`), see its README.
 - `checkpoints/gretriever-qwen3-4b-frozen-s0`: **partial, 2 of 10 epochs, needed for resuming, do not delete.**
-  Trained at commit `ca29cd9`. Pushed by `train.py` after every epoch; `run_config.json` was added afterwards (5 files).
+  Trained at commit `ca29cd9`. Pushed by `train.py` after every epoch.
 
 | File in a run's folder | Content | Also in git |
 | --- | --- | --- |
@@ -155,7 +157,8 @@ lr 1e-5, weight decay 0.05, clipping 0.1, 1 warm-up epoch, cosine to 5e-6, at mo
 2. **When it ends** (`"finished": true` in `summary.json`): copy `run_config.json`, `summary.json` and `log.jsonl` to
    `evolve-rep-app/methods/g_retriever/runs/<run>/`, run `push checkpoints/<run>`, update these notes, commit, push.
 3. **Check the model is ready**: load `best.pt` with `GRetriever.from_checkpoint(path)` and `generate` on a few
-   **validation** questions. Not done yet with the real checkpoint.
+   **validation** questions. This worked for the epoch-2 `best.pt`: it reproduced the validation loss (1.2250 against
+   1.2249) and gave sensible short answers. Repeat it for the final one.
 4. **Plan the evaluation metrics with the user**, then evaluate `best.pt` on the test split. Points to raise: the
    official WebQSP metrics (Hit, F1, precision, recall, accuracy; `src/utils/evaluate.py` in the official code), greedy
    decoding, results by graph size and type, and by whether the answer survived retrieval and truncation.
