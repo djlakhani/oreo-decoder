@@ -47,8 +47,9 @@ if timing:
             break
         step(batch)
     per_step = (time.time() - began) / 80
-    longest = sorted(range(len(data)), key=lambda i: -len(data.rows[i]["context"]))[:8]
-    step(collate([data[i] for i in longest]))
+    for size in ("context", "nodes"):  # the worst cases for memory: longest texts, then largest graphs
+        largest = sorted(range(len(data)), key=lambda i: -len(data.rows[i][size]))[:8]
+        step(collate([data[i] for i in largest]))
     print(f"{per_step:.3f} s/step, {per_step * len(loader) / 60:.1f} min/epoch without validation, "
           f"{per_step * len(loader) * 10 / 3600:.1f} h for 10 epochs, peak {torch.cuda.max_memory_allocated() / 1e9:.1f} GB")
 else:

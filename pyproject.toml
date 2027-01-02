@@ -22,3 +22,7 @@ g-retriever = [
     "pytest>=9.2.0",
     "torch-geometric>=2.8.1",
 ]
+
+[tool.uv]
+# The published pcst-fast binaries silently return wrong results under NumPy 2, so build it from source.
+no-binary-package = ["pcst-fast"]

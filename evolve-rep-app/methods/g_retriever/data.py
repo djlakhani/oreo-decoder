@@ -26,9 +26,17 @@ class Prompt:
     def encode(self, text: str) -> list[int]:
         return self.tokenizer(text, add_special_tokens=False)["input_ids"]
 
+    def start(self, text: str, n: int) -> list[int]:
+        """The first n tokens. Only the beginning of a long text is tokenized, with a wide margin after token n."""
+        head = text[:40 * n]
+        ids = self.encode(head)
+        if len(head) < len(text) and len(ids) < 2 * n:
+            ids = self.encode(text)
+        return ids[:n]
+
     def context(self, desc: str, question: str) -> list[int]:
         """Everything after the graph token, up to the answer."""
-        return self.encode(desc)[:self.config.max_txt_len] + self.encode(f"Question: {question}\nAnswer: ") + self.after
+        return self.start(desc, self.config.max_txt_len) + self.encode(f"Question: {question}\nAnswer: ") + self.after
 
     def answer(self, label: str) -> list[int]:
         return self.encode(label)[:self.config.max_new_tokens] + [self.tokenizer.eos_token_id]

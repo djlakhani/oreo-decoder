@@ -6,16 +6,40 @@ import csv
 import io
 from concurrent.futures import ProcessPoolExecutor
 
+import networkx as nx
 import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 import pytest
 import torch
+from pcst_fast import pcst_fast
 from torch_geometric.data import Data
 
 from config import GRAPH_DIR, PCST_DIR
 from official_retrieval import retrieval_via_pcst
 from retrieve import Embeddings, describe, select, similarities
+
+
+def test_pcst_library_known_answer():
+    """Published pcst-fast binaries return [0 0 0] and [1 1] here under NumPy 2."""
+    vertices, edges = pcst_fast(np.array([[0, 1], [1, 2], [2, 3]]), np.array([1.0, 0, 5, 0]), np.full(3, 0.5), -1, 1, "gw", 0)
+    assert sorted(vertices) == [0, 1, 2] and sorted(edges) == [0, 1]
+
+
+def test_known_subgraph():
+    """Star around node 0: the two nodes with prizes are joined through the center, nothing else is taken."""
+    node_sim, edge_sim = torch.tensor([0.1, 0.9, 0.0, 0.8, 0.0]), torch.tensor([0.5, 0.1, 0.4, 0.1])
+    nodes, edges = select(node_sim, edge_sim, np.array([0, 0, 3, 0]), np.array([1, 2, 0, 4]), 3, 2, 0.5)
+    assert nodes.tolist() == [0, 1, 3] and sorted(edges) == [0, 2]
+
+
+def check_connected(nodes, edges, src, dst):
+    """The selected subgraph is connected and has no repeated edge."""
+    assert len(set(edges.tolist())) == len(edges)
+    graph = nx.Graph()
+    graph.add_nodes_from(nodes.tolist())
+    graph.add_edges_from(zip(src[edges].tolist(), dst[edges].tolist()))
+    assert nx.is_connected(graph)
 
 
 def compare(q, x, relation_x, relation, src, dst, node_text, edge_text, sims=None):
@@ -28,6 +52,7 @@ def compare(q, x, relation_x, relation, src, dst, node_text, edge_text, sims=Non
     node_sim, edge_sim = sims or (cos(q, x), cos(q, relation_x[relation]))
     nodes, edges = select(node_sim, edge_sim, src, dst, 3, 5, 0.5)
     assert describe(nodes, node_text, edges, src, edge_text, dst) == desc
+    check_connected(nodes, edges, src, dst)
     place = np.full(len(x), -1)
     place[nodes] = np.arange(len(nodes))
     assert np.array_equal(np.stack([place[src[edges]], place[dst[edges]]]), official.edge_index.numpy())

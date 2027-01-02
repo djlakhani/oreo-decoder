@@ -96,7 +96,7 @@ class Embeddings:
 def similarities(emb: Embeddings, key: int, node_entity: np.ndarray, edge_relation: np.ndarray):
     """Cosine similarity of the question with every node and edge; equal relations get exactly equal values."""
     q, cos = emb.question(key), torch.nn.CosineSimilarity(dim=-1)
-    return cos(q, emb.nodes(node_entity)), cos(q, emb.relations)[torch.from_numpy(edge_relation).long()]
+    return cos(q, emb.nodes(node_entity)), cos(q, emb.relations)[torch.tensor(edge_relation).long()]
 
 
 _state: dict = {}

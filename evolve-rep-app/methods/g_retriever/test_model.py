@@ -6,13 +6,14 @@ import math
 from types import SimpleNamespace
 
 import numpy as np
+import pyarrow.parquet as pq
 import pytest
 import torch
 from torch_geometric.data import Data
 from transformers import AutoTokenizer, LlamaConfig, LlamaForCausalLM, Qwen3Config, Qwen3ForCausalLM
 
 import train as training
-from config import LLMS, Config
+from config import LLMS, PCST_DIR, Config
 from data import collate
 from model import GraphTransformer, GRetriever
 
@@ -76,6 +77,15 @@ def test_prompt_text():
                     "<think>\n\n</think>\n\nx|y<|im_end|>")
     assert len(prompt.context("word " * 2000, "Who?")) == 512 + len(prompt.context("", "Who?"))
     assert len(prompt.answer("word " * 200)) == 33
+
+
+@pytest.mark.skipif(not (PCST_DIR / "val.parquet").exists(), reason="run retrieve.py first")
+def test_partial_tokenization_is_exact():
+    prompt = tiny().prompt
+    texts = [t for t in pq.read_table(PCST_DIR / "val.parquet")["desc"].to_pylist() if 20480 < len(t) < 300000]
+    assert len(texts) > 50
+    for text in texts:
+        assert prompt.start(text, 512) == prompt.encode(text)[:512]
 
 
 @pytest.mark.parametrize("hidden,expected", [(2560, 28_338_688), (3072, 29_387_776)])
