@@ -14,3 +14,11 @@ dev = [
     "pyarrow>=25.0.1",
     "scipy>=1.15.3",
 ]
+g-retriever = [
+    "pandas>=2.3.3",
+    "pcst-fast>=1.0.10",
+    "peft>=0.21.3",
+    "pyarrow>=25.0.1",
+    "pytest>=9.2.0",
+    "torch-geometric>=2.8.1",
+]
