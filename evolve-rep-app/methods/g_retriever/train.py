@@ -81,8 +81,7 @@ def train(model: GRetriever, train_set, val_set, folder, push: bool = False, max
             if step == steps:
                 break
             optimizer.zero_grad()
-            loss = model(batch)
-            loss.backward()
+            loss = model.backward(batch)
             norm = torch.nn.utils.clip_grad_norm_(params, c.grad_clip)
             if (step + 1) % c.lr_every == 0:
                 optimizer.param_groups[0]["lr"] = learning_rate(epoch + step / len(loader), c)

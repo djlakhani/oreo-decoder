@@ -37,6 +37,16 @@ def load_llm(config: Config, device="cuda"):
     return llm, tokenizer
 
 
+def group_by_length(lengths: list[int], overhead: int = 256) -> list[list[int]]:
+    """Split a batch where that saves the most padding; a further LLM call costs about `overhead` tokens."""
+    order = sorted(range(len(lengths)), key=lambda i: lengths[i])
+    best = [(0, [])]  # cheapest grouping of the first n questions in order of length
+    for end in range(1, len(order) + 1):
+        best.append(min((best[start][0] + (end - start) * lengths[order[end - 1]] + overhead,
+                         best[start][1] + [order[start:end]]) for start in range(end)))
+    return best[-1][1]
+
+
 class GRetriever(nn.Module):
     def __init__(self, config: Config, llm=None, tokenizer=None):
         super().__init__()
@@ -65,7 +75,7 @@ class GRetriever(nn.Module):
         nodes = self.gnn(graph.x, graph.edge_index, graph.edge_attr)
         return self.projector(global_mean_pool(nodes, graph.batch, graph.num_graphs))
 
-    def inputs(self, graph, token_ids: list[list[int]]):
+    def inputs(self, graph_tokens: torch.Tensor, token_ids: list[list[int]]):
         """Left-padded embeddings [turn start] <graph token> [token_ids] and their mask."""
         before = self.prompt.before
         width = max(map(len, token_ids)) + len(before) + 1
@@ -77,27 +87,46 @@ class GRetriever(nn.Module):
             mask[i, start:] = 1
             slot.append(start + len(before))
         embeds = self.llm.get_input_embeddings()(ids.to(self.device)).detach().clone()
-        embeds[torch.arange(len(slot)), torch.tensor(slot)] = self.graph_tokens(graph).to(embeds.dtype)
+        embeds[torch.arange(len(slot)), torch.tensor(slot)] = graph_tokens.to(embeds.dtype)
         return embeds, mask.to(self.device)
 
-    def forward(self, batch: dict) -> torch.Tensor:
-        """Mean cross-entropy over the answer tokens of the batch."""
+    def group_losses(self, batch: dict, graph_tokens: torch.Tensor, groups: list[list[int]] | None = None):
+        """One loss per group of similarly long questions; they add up to the mean over the batch's answer tokens.
+        Grouping only avoids computing padding."""
         answers = batch["answer"]
-        embeds, mask = self.inputs(batch["graph"], [c + a for c, a in zip(batch["context"], answers)])
-        keep = max(map(len, answers))
-        target = torch.full((len(answers), keep), -100)
-        for i, answer in enumerate(answers):
-            target[i, -len(answer):] = torch.tensor(answer)
-        positions = (mask.cumsum(1) - 1).clamp(min=0)
-        # Only the last positions have targets, so only their logits are computed.
-        logits = self.llm(inputs_embeds=embeds, attention_mask=mask, position_ids=positions, use_cache=False,
-                          logits_to_keep=keep + 1).logits[:, :-1]
-        return F.cross_entropy(logits.float().flatten(0, 1), target.to(self.device).flatten(), ignore_index=-100)
+        sequences = [c + a for c, a in zip(batch["context"], answers)]
+        count = sum(map(len, answers))
+        for group in groups or group_by_length([len(s) for s in sequences]):
+            embeds, mask = self.inputs(graph_tokens[group], [sequences[i] for i in group])
+            keep = max(len(answers[i]) for i in group)
+            target = torch.full((len(group), keep), -100)
+            for row, i in enumerate(group):
+                target[row, -len(answers[i]):] = torch.tensor(answers[i])
+            positions = (mask.cumsum(1) - 1).clamp(min=0)
+            # Only the last positions have targets, so only their logits are computed.
+            logits = self.llm(inputs_embeds=embeds, attention_mask=mask, position_ids=positions, use_cache=False,
+                              logits_to_keep=keep + 1).logits[:, :-1]
+            yield F.cross_entropy(logits.float().flatten(0, 1), target.to(self.device).flatten(), ignore_index=-100,
+                                  reduction="sum") / count
+
+    def forward(self, batch: dict, groups=None) -> torch.Tensor:
+        """Mean cross-entropy over the answer tokens of the batch."""
+        return sum(self.group_losses(batch, self.graph_tokens(batch["graph"]), groups))
+
+    def backward(self, batch: dict, groups=None) -> torch.Tensor:
+        """The gradients of `forward`, holding only one group's LLM activations at a time. Returns the loss."""
+        graph_tokens = self.graph_tokens(batch["graph"])  # the whole batch at once, as BatchNorm requires
+        leaf, total = graph_tokens.detach().requires_grad_(), 0.0
+        for loss in self.group_losses(batch, leaf, groups):
+            loss.backward()
+            total = total + loss.detach()
+        graph_tokens.backward(leaf.grad)
+        return total
 
     @torch.inference_mode()
     def generate(self, batch: dict) -> list[str]:
         """Greedy answers, at most max_new_tokens long."""
-        embeds, mask = self.inputs(batch["graph"], batch["context"])
+        embeds, mask = self.inputs(self.graph_tokens(batch["graph"]), batch["context"])
         out = self.llm.generate(inputs_embeds=embeds, attention_mask=mask, max_new_tokens=self.config.max_new_tokens,
                                 do_sample=False, temperature=None, top_p=None, top_k=None,
                                 eos_token_id=self.prompt.tokenizer.eos_token_id, pad_token_id=self.prompt.pad)

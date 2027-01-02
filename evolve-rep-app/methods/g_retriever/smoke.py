@@ -32,8 +32,7 @@ loader = DataLoader(data, 8, shuffle=True, drop_last=True, collate_fn=collate, n
 
 def step(batch) -> float:
     optimizer.zero_grad()
-    loss = model(batch)
-    loss.backward()
+    loss = model.backward(batch)
     torch.nn.utils.clip_grad_norm_(model.trainable().values(), config.grad_clip)
     optimizer.step()
     return loss.item()

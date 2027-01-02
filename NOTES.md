@@ -77,7 +77,14 @@ Retrieval (`report-qwen3-4b.json`), share of questions:
 | an answer's label visible in the 512-token text | 78.5% | 76.7% | 59.7% |
 | answers longer than 32 tokens | 1.2% | 1.0% | 1.3% |
 
-Training: TRAINING_STATUS
+Smoke tests: 32 questions learned by heart (loss 0.0, 32 of 32 generated exactly); 0.96 s per step on the A40, about
+34 min per epoch; peak 41.6 GB on a batch of the 8 largest graphs (allocator OOM warnings there are recovered).
+
+Training:
+
+| Run | Status | Command (repo root) | tmux | Log |
+| --- | --- | --- | --- | --- |
+| `gretriever-qwen3-4b-frozen-s0` | started 2027-01-02 | `.venv/bin/python evolve-rep-app/methods/g_retriever/train.py` | `train` | `/workspace/logs/train_frozen.log`, `/workspace/checkpoints/<run>/log.jsonl` |
 
 ## 6. Decisions and dead ends
 
@@ -90,6 +97,8 @@ lr 1e-5, weight decay 0.05, clipping 0.1, 1 warm-up epoch, cosine to 5e-6, at mo
 - The official `grad_steps=2` does not accumulate gradients; it only changes the learning rate every 2 steps. Kept.
 - Differences from the official code: the model's own chat template (Qwen3 thinking off) in place of `[INST]`; nodes
   separated by Wikidata id, not label; LLM in bf16; projector output is the LLM's hidden size; PyG pooling.
+- Questions of a batch go through the LLM in groups of similar length (`group_by_length`), which cut a step from 1.63 to
+  0.96 s. The GNN still sees the whole batch, and loss and gradients equal the plain version (tested).
 - Long texts are cut at 512 tokens and nodes are listed before edges, so large graphs lose their edges and some
   answers. This is the method's behavior; not changed, so that the baseline stays faithful.
 - The official code may sample at test time (Llama 2's generation defaults). `generate` here is greedy; to be

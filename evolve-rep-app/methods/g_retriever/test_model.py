@@ -15,7 +15,7 @@ from transformers import AutoTokenizer, LlamaConfig, LlamaForCausalLM, Qwen3Conf
 import train as training
 from config import LLMS, PCST_DIR, Config
 from data import collate
-from model import GraphTransformer, GRetriever
+from model import GraphTransformer, GRetriever, group_by_length
 
 SPEC = LLMS["qwen3-4b"]
 TOKENIZER = AutoTokenizer.from_pretrained(SPEC.repo, revision=SPEC.revision)
@@ -62,12 +62,40 @@ def test_loss_matches_unpadded_full_logits():
     items = list(examples(model, 3))
     total = count = 0
     for item in items:  # one at a time there is no padding
-        embeds, mask = model.inputs(collate([item])["graph"], [item["context"] + item["answer"]])
+        embeds, mask = model.inputs(model.graph_tokens(collate([item])["graph"]), [item["context"] + item["answer"]])
         logits = model.llm(inputs_embeds=embeds, attention_mask=mask).logits[0]
         n = len(item["answer"])
         total += torch.nn.functional.cross_entropy(logits[-n - 1:-1], torch.tensor(item["answer"]), reduction="sum")
         count += n
     assert torch.allclose(model(collate(items)), total / count, atol=1e-4)
+
+
+@pytest.mark.parametrize("lora", [False, True])
+def test_grouping_keeps_loss_and_gradients(lora):
+    model = tiny(lora=lora, lora_dropout=0.0).train()
+    if lora:  # B starts at zero, which would hide A's gradient
+        for name, p in model.trainable().items():
+            if "lora_B" in name:
+                torch.nn.init.normal_(p, std=0.1)
+    batch, results = collate(list(examples(model, 8))), []
+    for groups in ([list(range(8))], None, [[5, 0], [1, 7, 2], [3], [6, 4]]):
+        model.zero_grad()
+        if groups and len(groups) == 1:
+            loss = model(batch, groups)  # the plain padded batch
+            loss.backward()
+        else:
+            loss = model.backward(batch, groups)
+        results.append((loss.item(), {name: p.grad.clone() for name, p in model.trainable().items()}))
+    for loss, grads in results[1:]:
+        assert loss == pytest.approx(results[0][0], rel=1e-5)
+        for name, grad in grads.items():
+            assert torch.allclose(grad, results[0][1][name], rtol=1e-3, atol=1e-6), name
+
+
+def test_groups():
+    assert group_by_length([150] * 8) == [list(range(8))]
+    groups = group_by_length([600, 100, 110, 120, 620, 90, 100, 100])
+    assert sorted(sum(groups, [])) == list(range(8)) and sorted(map(len, groups)) == [2, 6]
 
 
 def test_prompt_text():
