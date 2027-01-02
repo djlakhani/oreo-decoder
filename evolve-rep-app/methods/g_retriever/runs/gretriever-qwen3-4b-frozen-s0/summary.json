@@ -1,0 +1,44 @@
+{
+  "run": "gretriever-qwen3-4b-frozen-s0",
+  "finished": false,
+  "epochs_run": 2,
+  "best_epoch": 1,
+  "best_val_loss": 1.224945824262686,
+  "train_seconds": 3977,
+  "config": {
+    "llm": "qwen3-4b",
+    "lora": false,
+    "seed": 0,
+    "topk_nodes": 3,
+    "topk_edges": 5,
+    "edge_cost": 0.5,
+    "gnn_in": 1024,
+    "gnn_hidden": 1024,
+    "gnn_layers": 4,
+    "gnn_heads": 4,
+    "gnn_dropout": 0.0,
+    "projector_hidden": 2048,
+    "lora_r": 8,
+    "lora_alpha": 16,
+    "lora_dropout": 0.05,
+    "lora_targets": [
+      "q_proj",
+      "v_proj"
+    ],
+    "max_txt_len": 512,
+    "max_new_tokens": 32,
+    "batch_size": 8,
+    "lr": 1e-05,
+    "min_lr": 5e-06,
+    "weight_decay": 0.05,
+    "betas": [
+      0.9,
+      0.95
+    ],
+    "grad_clip": 0.1,
+    "lr_every": 2,
+    "epochs": 10,
+    "warmup_epochs": 1.0,
+    "patience": 2
+  }
+}
