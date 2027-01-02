@@ -1,0 +1,134 @@
+{
+  "run": "gretriever-qwen3-4b-frozen-s0",
+  "config": {
+    "llm": "qwen3-4b",
+    "lora": false,
+    "seed": 0,
+    "topk_nodes": 3,
+    "topk_edges": 5,
+    "edge_cost": 0.5,
+    "gnn_in": 1024,
+    "gnn_hidden": 1024,
+    "gnn_layers": 4,
+    "gnn_heads": 4,
+    "gnn_dropout": 0.0,
+    "projector_hidden": 2048,
+    "lora_r": 8,
+    "lora_alpha": 16,
+    "lora_dropout": 0.05,
+    "lora_targets": [
+      "q_proj",
+      "v_proj"
+    ],
+    "max_txt_len": 512,
+    "max_new_tokens": 32,
+    "batch_size": 8,
+    "lr": 1e-05,
+    "min_lr": 5e-06,
+    "weight_decay": 0.05,
+    "betas": [
+      0.9,
+      0.95
+    ],
+    "grad_clip": 0.1,
+    "lr_every": 2,
+    "epochs": 10,
+    "warmup_epochs": 1.0,
+    "patience": 2
+  },
+  "llm": {
+    "repo": "Qwen/Qwen3-4B",
+    "revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+    "dtype": "bfloat16",
+    "chat_template_args": {
+      "enable_thinking": false
+    }
+  },
+  "text_encoder": {
+    "repo": "sentence-transformers/all-roberta-large-v1",
+    "revision": "cf74d8acd4f198de950bf004b262e6accfed5d2c"
+  },
+  "trainable_parameters": {
+    "gnn": 20994048,
+    "projector": 7344640,
+    "lora": 0,
+    "total": 28338688
+  },
+  "optimizer": "AdamW, one step per batch, no gradient accumulation",
+  "data": {
+    "folders": [
+      "processed/v1/gtsqa-1hop",
+      "processed/v1/gtsqa-1hop-gretriever",
+      "processed/v2/gtsqa-1hop-gretriever-pcst"
+    ],
+    "manifests": {
+      "gtsqa-1hop-gretriever": {
+        "built_from": "gtsqa-1hop",
+        "dataset_code_commit": "95a684063767fb3d2a9b57a80e46633ecd326722",
+        "counts": {
+          "questions": 18297,
+          "edges": 44907234,
+          "graphs_with_shared_labels": 7298
+        }
+      },
+      "gtsqa-1hop-gretriever-pcst": {
+        "built_from": "gtsqa-1hop-gretriever",
+        "topk_nodes": 3,
+        "topk_edges": 5,
+        "edge_cost": 0.5,
+        "splits": {
+          "train": {
+            "questions": 16776,
+            "any_answer_kept": 0.9202432045779685,
+            "all_answers_kept": 0.9087386742966143,
+            "all_gold_kept": 0.6258941344778255,
+            "nodes_mean": 489.46018121125417,
+            "nodes_max": 16863,
+            "edges_mean": 491.35693848354794,
+            "edges_max": 16955
+          },
+          "val": {
+            "questions": 1000,
+            "any_answer_kept": 0.913,
+            "all_answers_kept": 0.9,
+            "all_gold_kept": 0.58,
+            "nodes_mean": 556.716,
+            "nodes_max": 13828,
+            "edges_mean": 560.767,
+            "edges_max": 13827
+          },
+          "test": {
+            "questions": 521,
+            "any_answer_kept": 0.8694817658349329,
+            "all_answers_kept": 0.8656429942418427,
+            "all_gold_kept": 0.4798464491362764,
+            "nodes_mean": 735.7869481765835,
+            "nodes_max": 13435,
+            "edges_mean": 758.915547024952,
+            "edges_max": 13434
+          }
+        }
+      }
+    }
+  },
+  "sessions": [
+    {
+      "started_utc": "2027-01-02T01:33:18+00:00",
+      "command": ".venv/bin/python evolve-rep-app/methods/g_retriever/train.py",
+      "commit": "ca29cd9",
+      "python": "3.11.13",
+      "packages": {
+        "torch": "2.14.0",
+        "transformers": "5.17.0",
+        "tokenizers": "0.23.2",
+        "peft": "0.22.0",
+        "torch-geometric": "2.8.1",
+        "pcst-fast": "1.0.10",
+        "numpy": "2.4.6",
+        "pyarrow": "27.0.0"
+      },
+      "cuda": "13.0",
+      "gpu": "NVIDIA A40"
+    }
+  ]
+}

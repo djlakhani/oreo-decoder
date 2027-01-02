@@ -22,6 +22,7 @@ from torch.utils.data import DataLoader
 from config import CHECKPOINTS, LLMS, Config
 from data import SubgraphDataset, collate
 from model import GRetriever
+from run_config import current_command, record, session
 
 
 def learning_rate(epoch: float, c: Config) -> float:
@@ -124,7 +125,9 @@ def main():
     seed_everything(config.seed)
     model = GRetriever(config)
     count = lambda name: sum(p.numel() for key, p in model.trainable().items() if key.startswith(name))
-    print(f"trainable: gnn {count('gnn'):,}, projector {count('projector'):,}, lora {count('llm'):,}", flush=True)
+    trainable = {"gnn": count("gnn"), "projector": count("projector"), "lora": count("llm")}
+    print("trainable:", trainable, flush=True)
+    record(config, trainable, session(current_command()))
     sets = [SubgraphDataset(split, model.prompt) for split in ("train", "val")]
     print(json.dumps(train(model, *sets, CHECKPOINTS / config.run_name, push=True), indent=2))
 
